@@ -32,14 +32,23 @@
         },
       });
 
-      // 2. Arayüz ve Otomatik Oynatma Kilidi
+      // 2. Arayüz ve Geçiş Ekranları
       window.addEventListener("DOMContentLoaded", () => {
         const arContainer = document.getElementById("ar-container");
         const baslangicEkrani = document.getElementById("baslangic-ekrani");
+        const bilgiEkrani = document.getElementById("bilgi-ekrani");
         const btnBasla = document.getElementById("btnBasla");
+        const btnKameraAc = document.getElementById("btnKameraAc");
         const uiContainer = document.getElementById("ui-container");
 
+        // İlk butona basılınca sadece bilgi ekranına geç
         btnBasla.addEventListener("click", () => {
+          baslangicEkrani.style.display = "none";
+          bilgiEkrani.style.display = "flex";
+        });
+
+        // İkinci butona basılınca kamerayı aç ve videoları hazırla
+        btnKameraAc.addEventListener("click", () => {
           // Mobil tarayıcı kısıtlamalarını aşmak için tüm videolara dokunmatik izin veriyoruz
           const videolar = document.querySelectorAll("video");
           videolar.forEach((vid) => {
@@ -51,41 +60,41 @@
               .catch((e) => console.log("Video izni:", e));
           });
 
-          baslangicEkrani.style.display = "none";
+          bilgiEkrani.style.display = "none";
           uiContainer.style.display = "flex";
 
-          // AR Sahnesi - 5 Karekod İçin Ayarlandı
+          // AR Sahnesi - Videolar 2 kat büyütüldü (width: 6, height: 3.37)
           arContainer.innerHTML = `
             <a-scene 
                 vr-mode-ui="enabled: false" 
                 arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono_and_matrix; matrixCodeType: 3x3; sourceWidth: 1280; sourceHeight: 960; displayWidth: 1280; displayHeight: 960;">
                 
                 <a-assets>
-                    <video id="vid1" src="videolar/taban_puan.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
-                    <video id="vid2" src="videolar/akademik_kadro.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
-                    <video id="vid3" src="videolar/kac_yili.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
+                    <video id="vid1" src="videolar/kac_yili.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
+                    <video id="vid2" src="videolar/taban_puan.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
+                    <video id="vid3" src="videolar/akademik_kadro.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
                     <video id="vid4" src="videolar/basarimlar.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
                     <video id="vid5" src="videolar/mezun_isi.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
                 </a-assets>
 
                 <a-marker type="barcode" value="0" video-kontrol>
-                    <a-video src="#vid1" position="0 0.1 0" rotation="-90 0 0" width="3" height="1.68"></a-video>
+                    <a-video src="#vid1" position="0 0.1 0" rotation="-90 0 0" width="6" height="3.37"></a-video>
                 </a-marker>
 
                 <a-marker type="barcode" value="1" video-kontrol>
-                    <a-video src="#vid2" position="0 0.1 0" rotation="-90 0 0" width="3" height="1.68"></a-video>
+                    <a-video src="#vid2" position="0 0.1 0" rotation="-90 0 0" width="6" height="3.37"></a-video>
                 </a-marker>
 
                 <a-marker type="barcode" value="2" video-kontrol>
-                    <a-video src="#vid3" position="0 0.1 0" rotation="-90 0 0" width="3" height="1.68"></a-video>
+                    <a-video src="#vid3" position="0 0.1 0" rotation="-90 0 0" width="6" height="3.37"></a-video>
                 </a-marker>
 
                 <a-marker type="barcode" value="3" video-kontrol>
-                    <a-video src="#vid4" position="0 0.1 0" rotation="-90 0 0" width="3" height="1.68"></a-video>
+                    <a-video src="#vid4" position="0 0.1 0" rotation="-90 0 0" width="6" height="3.37"></a-video>
                 </a-marker>
 
                 <a-marker type="barcode" value="4" video-kontrol>
-                    <a-video src="#vid5" position="0 0.1 0" rotation="-90 0 0" width="3" height="1.68"></a-video>
+                    <a-video src="#vid5" position="0 0.1 0" rotation="-90 0 0" width="6" height="3.37"></a-video>
                 </a-marker>
 
                 <a-entity camera></a-entity>
@@ -108,7 +117,10 @@
         overflow: hidden;
         background: #0b0c10;
       }
-      #baslangic-ekrani {
+
+      /* Ortak Ekran Tasarımı */
+      #baslangic-ekrani,
+      #bilgi-ekrani {
         position: fixed;
         top: 0;
         left: 0;
@@ -122,6 +134,7 @@
         color: white;
         background: #0b0c10;
       }
+
       .box {
         background: #1f2833;
         padding: 40px;
@@ -137,6 +150,7 @@
         margin-top: 0;
         margin-bottom: 20px;
       }
+
       button {
         background: #45a29e;
         color: #0b0c10;
@@ -154,6 +168,7 @@
         background: #66fcf1;
         transform: translateY(-2px);
       }
+
       #ui-container {
         position: fixed;
         top: 20px;
@@ -173,6 +188,7 @@
         font-weight: bold;
         border: 1px solid #45a29e;
       }
+
       #ar-container {
         width: 100%;
         height: 100%;
@@ -186,12 +202,21 @@
     <div id="baslangic-ekrani">
       <div class="box">
         <h2>YBS AR Portalı</h2>
-        <p>
-          Bilgilendirme sistemini başlatmak için kameraya izin verin ve
-          karekodlara yönelin.
-        </p>
+        <p>Bilgilendirme sistemine hoş geldiniz.</p>
         <br />
         <button id="btnBasla">SİSTEMİ BAŞLAT</button>
+      </div>
+    </div>
+
+    <div id="bilgi-ekrani" style="display: none">
+      <div class="box">
+        <h2>Sistem Hazır</h2>
+        <p>
+          Karekodları okutmak ve AR deneyimini başlatmak için lütfen kameraya
+          izin verin.
+        </p>
+        <br />
+        <button id="btnKameraAc">KAMERAYI AÇ VE BAŞLA</button>
       </div>
     </div>
 
