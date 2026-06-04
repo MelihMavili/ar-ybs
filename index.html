@@ -6,253 +6,98 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no"
     />
-    <title>Hazine Avı - AR</title>
+    <title>YBS AR Bilgi Sistemi</title>
 
     <script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
     <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.0.0/dist/aframe-extras.min.js"></script>
 
-    <script type="module">
-      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-      import {
-        getFirestore,
-        collection,
-        addDoc,
-        serverTimestamp,
-        query,
-        where,
-        getDocs,
-        orderBy,
-        onSnapshot,
-      } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    <script>
+      // 1. Karekod bulununca videoyu oynat, kaybolunca durdur
+      AFRAME.registerComponent("video-kontrol", {
+        init: function () {
+          let marker = this.el;
+          let videoEl = marker.querySelector("a-video");
+          if (!videoEl) return;
 
-      const firebaseConfig = {
-        apiKey: "AIzaSyCAXl2mbAKmJ0OzLL6zeEkIRkNmgYsZs1w",
-        authDomain: "hazine-avi-fcb82.firebaseapp.com",
-        projectId: "hazine-avi-fcb82",
-        storageBucket: "hazine-avi-fcb82.firebasestorage.app",
-        messagingSenderId: "767779389071",
-        appId: "1:767779389071:web:b72ab019772cfa8537bafa",
-      };
+          let videoId = videoEl.getAttribute("src");
+          let video = document.querySelector(videoId);
 
-      const app = initializeApp(firebaseConfig);
-      const db = getFirestore(app);
+          marker.addEventListener("markerFound", () => {
+            video.play();
+          });
 
-      let takimAdi = "";
-      let baslangicZamani = null;
-      let timerInterval;
-      let toplananHazineler = new Set();
-      const toplamHazineSayisi = 5;
-
-      let loginScreen,
-        infoScreen,
-        gameScreen,
-        arContainer,
-        txtTakim,
-        btnBasla,
-        btnKameraAc,
-        lblSayac,
-        lblZaman,
-        btnBitir,
-        btnCikis,
-        miniSkorListesi;
-
-      // AR.js mobil ekran (zoom) hatasını çözmek için sahte sinyal
-      window.addEventListener("camera-init", () => {
-        setTimeout(() => {
-          window.dispatchEvent(new Event("resize"));
-        }, 1000);
-        setTimeout(() => {
-          window.dispatchEvent(new Event("resize"));
-        }, 2500);
+          marker.addEventListener("markerLost", () => {
+            video.pause();
+          });
+        },
       });
 
+      // 2. Arayüz ve Otomatik Oynatma Kilidi
       window.addEventListener("DOMContentLoaded", () => {
-        loginScreen = document.getElementById("login-screen");
-        infoScreen = document.getElementById("info-screen");
-        gameScreen = document.getElementById("game-screen");
-        arContainer = document.getElementById("ar-container");
-        txtTakim = document.getElementById("txtTakim");
-        btnBasla = document.getElementById("btnBasla");
-        btnKameraAc = document.getElementById("btnKameraAc");
-        lblSayac = document.getElementById("lblSayac");
-        lblZaman = document.getElementById("lblZaman");
-        btnBitir = document.getElementById("btnBitir");
-        btnCikis = document.getElementById("btnCikis");
-        miniSkorListesi = document.getElementById("mini-skor-listesi");
+        const arContainer = document.getElementById("ar-container");
+        const baslangicEkrani = document.getElementById("baslangic-ekrani");
+        const btnBasla = document.getElementById("btnBasla");
+        const uiContainer = document.getElementById("ui-container");
 
-        const skorQuery = query(
-          collection(db, "skorlar"),
-          orderBy("gecenSure", "asc"),
-        );
-        onSnapshot(skorQuery, (snapshot) => {
-          miniSkorListesi.innerHTML = "";
-          if (snapshot.empty) {
-            miniSkorListesi.innerHTML =
-              "<p style='color:#bbb; font-size:14px;'>Henüz tamamlayan takım yok. İlk sen ol!</p>";
-            return;
-          }
-
-          let sira = 1;
-          snapshot.forEach((doc) => {
-            if (sira <= 5) {
-              const data = doc.data();
-              const dk = Math.floor(data.gecenSure / 60)
-                .toString()
-                .padStart(2, "0");
-              const sn = (data.gecenSure % 60).toString().padStart(2, "0");
-
-              miniSkorListesi.innerHTML += `
-                            <div class="skor-satir" style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #333; font-size: 15px;">
-                                <span><span style="color: #e94560; font-weight: bold; margin-right: 5px;">#${sira}</span> ${data.takimAdi}</span>
-                                <span style="font-family: 'Courier New', monospace; color: #4caf50; font-weight: bold;">${dk}:${sn}</span>
-                            </div>
-                        `;
-            }
-            sira++;
+        btnBasla.addEventListener("click", () => {
+          // Mobil tarayıcı kısıtlamalarını aşmak için tüm videolara dokunmatik izin veriyoruz
+          const videolar = document.querySelectorAll("video");
+          videolar.forEach((vid) => {
+            vid
+              .play()
+              .then(() => {
+                vid.pause();
+              })
+              .catch((e) => console.log("Video izni:", e));
           });
-        });
 
-        btnBasla.addEventListener("click", async () => {
-          takimAdi = txtTakim.value.trim();
+          baslangicEkrani.style.display = "none";
+          uiContainer.style.display = "flex";
 
-          if (takimAdi === "") {
-            alert("Lütfen geçerli bir takım ismi girin!");
-            return;
-          }
-
-          btnBasla.disabled = true;
-          btnBasla.innerText = "Kontrol Ediliyor...";
-
-          try {
-            const q = query(
-              collection(db, "skorlar"),
-              where("takimAdi", "==", takimAdi),
-            );
-            const querySnapshot = await getDocs(q);
-
-            if (!querySnapshot.empty) {
-              alert(
-                "Bu takım adı daha önce kullanılmış! Lütfen başka bir isim seçin.",
-              );
-              btnBasla.disabled = false;
-              btnBasla.innerText = "SİSTEMİ BAŞLAT";
-              return;
-            }
-
-            loginScreen.style.display = "none";
-            infoScreen.style.display = "flex";
-          } catch (error) {
-            console.error("Veritabanı hatası:", error);
-            alert("Bağlantı hatası oluştu, lütfen tekrar deneyin.");
-            btnBasla.disabled = false;
-            btnBasla.innerText = "SİSTEMİ BAŞLAT";
-          }
-        });
-
-        btnKameraAc.addEventListener("click", () => {
-          infoScreen.style.display = "none";
-          gameScreen.style.visibility = "visible";
-
-          baslangicZamani = new Date();
-          timerInterval = setInterval(() => {
-            let gecenSaniye = Math.floor((new Date() - baslangicZamani) / 1000);
-            let dk = Math.floor(gecenSaniye / 60)
-              .toString()
-              .padStart(2, "0");
-            let sn = (gecenSaniye % 60).toString().padStart(2, "0");
-            lblZaman.innerText = `${dk}:${sn}`;
-          }, 1000);
-
-          // KAMERA KODLARI DÜZELTİLDİ: Stabil HD çözünürlük kullanıldı, CSS ile ekrana yayılacak.
+          // AR Sahnesi - 5 Karekod İçin Ayarlandı
           arContainer.innerHTML = `
-<a-scene 
-    vr-mode-ui="enabled: false" 
-    arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono_and_matrix; matrixCodeType: 3x3; sourceWidth: 1280; sourceHeight: 960; displayWidth: 1280; displayHeight: 960;">
+            <a-scene 
+                vr-mode-ui="enabled: false" 
+                arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono_and_matrix; matrixCodeType: 3x3; sourceWidth: 1280; sourceHeight: 960; displayWidth: 1280; displayHeight: 960;">
+                
+                <a-assets>
+                    <video id="vid1" src="videolar/taban_puan.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
+                    <video id="vid2" src="videolar/akademik_kadro.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
+                    <video id="vid3" src="videolar/kac_yili.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
+                    <video id="vid4" src="videolar/basarimlar.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
+                    <video id="vid5" src="videolar/mezun_isi.mp4" loop="true" crossorigin="anonymous" playsinline webkit-playsinline></video>
+                </a-assets>
 
-    <a-light type="directional" color="#ffffff" intensity="8.0" position="-1 2 1"></a-light>
-
-                <a-marker type="barcode" value="0" id="hazine1" marker-takip>
-                    <a-entity gltf-model="modeller/seadogs_compass.glb" position="0 0.5 0" scale="30 30 30" animation-mixer></a-entity>
+                <a-marker type="barcode" value="0" video-kontrol>
+                    <a-video src="#vid1" position="0 0.1 0" rotation="-90 0 0" width="3" height="1.68"></a-video>
                 </a-marker>
 
-                <a-marker type="barcode" value="1" id="hazine2" marker-takip>
-                    <a-entity gltf-model="modeller/steampunk_watch.glb" position="0 0.5 0" rotation="-45 0 0" scale="1 1 1" animation-mixer></a-entity>
+                <a-marker type="barcode" value="1" video-kontrol>
+                    <a-video src="#vid2" position="0 0.1 0" rotation="-90 0 0" width="3" height="1.68"></a-video>
                 </a-marker>
 
-                <a-marker type="barcode" value="2" id="hazine3" marker-takip>
-                    <a-entity gltf-model="modeller/lumen_64__computer.glb" position="0 0.5 0" rotation="0 -90 90" scale="0.15 0.15 0.15" animation-mixer></a-entity>
+                <a-marker type="barcode" value="2" video-kontrol>
+                    <a-video src="#vid3" position="0 0.1 0" rotation="-90 0 0" width="3" height="1.68"></a-video>
                 </a-marker>
 
-                <a-marker type="barcode" value="3" id="hazine4" marker-takip>
-                    <a-entity gltf-model="modeller/eth_travel_theodolite_1899__reise-theodolit.glb" position="0 0.5 0" rotation="45 -90 90" scale="15 15 15" animation-mixer></a-entity>
+                <a-marker type="barcode" value="3" video-kontrol>
+                    <a-video src="#vid4" position="0 0.1 0" rotation="-90 0 0" width="3" height="1.68"></a-video>
                 </a-marker>
 
-                <a-marker type="barcode" value="4" id="hazine5" marker-takip>
-                    <a-entity gltf-model="modeller/796e13c85e52417dbbe49248df20e1a1.glb" position="0 0.5 0" rotation="45 -90 90" scale="1 1 1" animation-mixer></a-entity>
+                <a-marker type="barcode" value="4" video-kontrol>
+                    <a-video src="#vid5" position="0 0.1 0" rotation="-90 0 0" width="3" height="1.68"></a-video>
                 </a-marker>
 
                 <a-entity camera></a-entity>
             </a-scene>
           `;
         });
-
-        btnCikis.addEventListener("click", () => {
-          const onay = confirm(
-            "Oyundan çıkmak istediğinize emin misiniz? Mevcut süreniz ve tüm ilerlemeniz sıfırlanacaktır!",
-          );
-          if (onay) {
-            clearInterval(timerInterval);
-            window.location.reload();
-          }
-        });
-
-        btnBitir.addEventListener("click", async () => {
-          btnBitir.disabled = true;
-          btnBitir.innerText = "Kaydediliyor...";
-          clearInterval(timerInterval);
-
-          const bitisZamani = new Date();
-          const gecenSureSaniye = Math.floor(
-            (bitisZamani - baslangicZamani) / 1000,
-          );
-
-          try {
-            await addDoc(collection(db, "skorlar"), {
-              takimAdi: takimAdi,
-              gecenSure: gecenSureSaniye,
-              tarih: serverTimestamp(),
-            });
-
-            const dakika = Math.floor(gecenSureSaniye / 60);
-            const saniye = gecenSureSaniye % 60;
-            alert(
-              `Tebrikler! Görevi ${dakika} dakika ${saniye} saniyede tamamladınız.`,
-            );
-            window.location.href = "scoreboard.html";
-          } catch (e) {
-            console.error("Hata: ", e);
-            alert("Skor kaydedilirken hata oluştu.");
-            btnBitir.disabled = false;
-            btnBitir.innerText = "BİTİR";
-          }
-        });
       });
 
-      AFRAME.registerComponent("marker-takip", {
-        init: function () {
-          this.el.addEventListener("markerFound", () => {
-            let markerId = this.el.id;
-            if (!toplananHazineler.has(markerId)) {
-              toplananHazineler.add(markerId);
-              lblSayac.innerText = `${toplananHazineler.size} / ${toplamHazineSayisi}`;
-
-              if (toplananHazineler.size === toplamHazineSayisi) {
-                btnBitir.style.display = "block";
-              }
-            }
-          });
-        },
+      // Zoom hatasını çözen sahte sinyal
+      window.addEventListener("camera-init", () => {
+        setTimeout(() => window.dispatchEvent(new Event("resize")), 1000);
+        setTimeout(() => window.dispatchEvent(new Event("resize")), 2500);
       });
     </script>
 
@@ -261,11 +106,9 @@
         margin: 0;
         font-family: "Segoe UI", sans-serif;
         overflow: hidden;
-        background: #1a1a2e;
+        background: #0b0c10;
       }
-
-      #login-screen,
-      #info-screen {
+      #baslangic-ekrani {
         position: fixed;
         top: 0;
         left: 0;
@@ -275,68 +118,28 @@
         flex-direction: column;
         justify-content: center;
         align-items: center;
-        gap: 25px;
         z-index: 9999;
         color: white;
-        background: #1a1a2e;
-        overflow-y: auto;
+        background: #0b0c10;
       }
-
-      button:disabled {
-        background: #555;
-        cursor: not-allowed;
-        transform: none;
-        box-shadow: none;
-      }
-
-      .mini-scoreboard {
-        background: rgba(22, 22, 36, 0.8);
-        width: 85%;
-        max-width: 400px;
-        padding: 20px;
-        border-radius: 12px;
-        border: 1px solid #252538;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-      }
-      .mini-scoreboard h3 {
-        margin: 0 0 15px 0;
-        font-size: 18px;
-        color: #00bcd4;
-        text-align: center;
-        border-bottom: 1px solid #252538;
-        padding-bottom: 10px;
-      }
-
       .box {
-        background: #161624;
+        background: #1f2833;
         padding: 40px;
         border-radius: 12px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8);
         text-align: center;
         width: 85%;
         max-width: 400px;
+        border: 1px solid #45a29e;
       }
       .box h2 {
-        color: #e94560;
+        color: #66fcf1;
         margin-top: 0;
+        margin-bottom: 20px;
       }
-
-      input {
-        width: 100%;
-        padding: 15px;
-        margin: 20px 0;
-        border: none;
-        border-radius: 8px;
-        box-sizing: border-box;
-        font-size: 16px;
-        background: #252538;
-        color: white;
-        outline: none;
-      }
-
       button {
-        background: #e94560;
-        color: white;
+        background: #45a29e;
+        color: #0b0c10;
         border: none;
         padding: 15px 30px;
         border-radius: 8px;
@@ -345,160 +148,56 @@
         font-weight: bold;
         width: 100%;
         transition: 0.3s;
-        box-shadow: 0 4px 15px rgba(233, 69, 96, 0.4);
+        box-shadow: 0 4px 15px rgba(102, 252, 241, 0.3);
       }
       button:hover {
-        background: #ff4a6b;
+        background: #66fcf1;
         transform: translateY(-2px);
       }
-
-      #game-screen {
-        visibility: hidden;
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-      }
-
       #ui-container {
         position: fixed;
         top: 20px;
         left: 20px;
-        z-index: 999;
-        display: flex;
-        gap: 10px;
-        pointer-events: none;
-      }
-
-      .gosterge {
-        background: rgba(22, 22, 36, 0.9);
-        color: white;
-        padding: 10px 20px;
-        border-radius: 30px;
-        font-size: 18px;
-        font-weight: bold;
-        border: 2px solid #e94560;
-        font-family: "Courier New", Courier, monospace;
-      }
-
-      #btnCikis {
-        position: fixed;
-        top: 20px;
         right: 20px;
         z-index: 999;
-        width: auto;
-        background: #343a40;
-        border: 2px solid #6c757d;
+        display: none;
+        justify-content: center;
+        pointer-events: none;
+      }
+      .baslik {
+        background: rgba(31, 40, 51, 0.9);
+        color: #66fcf1;
         padding: 10px 20px;
         border-radius: 30px;
         font-size: 16px;
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-        pointer-events: auto;
+        font-weight: bold;
+        border: 1px solid #45a29e;
       }
-      #btnCikis:hover {
-        background: #dc3545;
-        border-color: #dc3545;
-      }
-
-      #btnBitir {
-        position: fixed;
-        bottom: 40px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 999;
-        display: none;
-        pointer-events: auto;
-        background: #28a745;
-        box-shadow: 0 4px 15px rgba(40, 167, 69, 0.4);
-        font-size: 20px;
-        padding: 15px 40px;
-      }
-      #btnBitir:hover {
-        background: #34ce57;
-      }
-
       #ar-container {
         width: 100%;
         height: 100%;
-      }
-
-      /* Mobil Ekranlar İçin Özel Tasarım (Telefonlar) */
-      @media (max-width: 768px) {
-        #ui-container {
-          top: 15px;
-          left: 50%;
-          transform: translateX(-50%);
-          width: 90%;
-          justify-content: center;
-          gap: 15px;
-        }
-        .gosterge {
-          padding: 8px 15px;
-          font-size: 16px;
-        }
-        #btnCikis {
-          top: auto;
-          bottom: 20px;
-          left: 20px;
-          right: auto;
-          font-size: 14px;
-          padding: 10px 15px;
-          z-index: 1000;
-        }
-        #btnBitir {
-          bottom: 20px;
-          left: auto;
-          right: 20px;
-          transform: none;
-          font-size: 14px;
-          padding: 10px 15px;
-          z-index: 1000;
-        }
+        position: absolute;
+        top: 0;
+        left: 0;
       }
     </style>
   </head>
   <body>
-    <div id="login-screen">
+    <div id="baslangic-ekrani">
       <div class="box">
-        <h2>Hazine Avı</h2>
-        <p>Sisteme erişmek için takım adınızı girin.</p>
-        <input
-          type="text"
-          id="txtTakim"
-          placeholder="Takım Adı"
-          autocomplete="off"
-        />
-        <button id="btnBasla">SİSTEMİ BAŞLAT</button>
-      </div>
-
-      <div class="mini-scoreboard">
-        <h3>🏆 Liderlik Tablosu</h3>
-        <div id="mini-skor-listesi"></div>
-      </div>
-    </div>
-
-    <div id="info-screen" style="display: none">
-      <div class="box">
-        <h2>Sistem Hazır</h2>
+        <h2>YBS AR Portalı</h2>
         <p>
-          Görev alanına geçin. Kamera açıldığında süre işlemeye başlayacaktır.
+          Bilgilendirme sistemini başlatmak için kameraya izin verin ve
+          karekodlara yönelin.
         </p>
         <br />
-        <button id="btnKameraAc">KAMERAYI AÇ VE BAŞLA</button>
+        <button id="btnBasla">SİSTEMİ BAŞLAT</button>
       </div>
     </div>
 
-    <div id="game-screen">
-      <div id="ui-container">
-        <div id="lblSayac" class="gosterge">0 / 5</div>
-        <div id="lblZaman" class="gosterge">00:00</div>
-      </div>
-
-      <button id="btnCikis">Vazgeç / Çıkış</button>
-      <button id="btnBitir">GÖREVİ BİTİR</button>
-
-      <div id="ar-container"></div>
+    <div id="ui-container">
+      <div class="baslik">🔍 Karekodu Kameraya Gösterin</div>
     </div>
+    <div id="ar-container"></div>
   </body>
 </html>
